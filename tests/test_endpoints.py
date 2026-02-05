@@ -6,6 +6,7 @@ from app.database import DatabaseFactory, DatabaseInitializer
 from app.services import TodoTaskService
 import tempfile
 import os
+import aiosqlite
 
 
 @pytest.fixture
@@ -14,10 +15,24 @@ async def test_app():
     # Create temporary database
     fd, path = tempfile.mkstemp(suffix='.db')
     
+    # Initialize database
+    conn = await aiosqlite.connect(path)
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS Tasks (
+            Id TEXT PRIMARY KEY,
+            Title TEXT NOT NULL,
+            Details TEXT NOT NULL,
+            Author TEXT NOT NULL,
+            Started TEXT NOT NULL,
+            Completed TEXT NOT NULL,
+            LastModified TEXT NOT NULL
+        )
+    """)
+    await conn.commit()
+    await conn.close()
+    
     # Setup test database
     db_factory = DatabaseFactory(path)
-    db_initializer = DatabaseInitializer(db_factory)
-    await db_initializer.initialize()
     
     # Override the global service
     import app.main as main_module
@@ -28,7 +43,10 @@ async def test_app():
     
     # Cleanup
     os.close(fd)
-    os.unlink(path)
+    try:
+        os.unlink(path)
+    except:
+        pass
 
 
 @pytest.mark.asyncio

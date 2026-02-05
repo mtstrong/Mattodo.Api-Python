@@ -15,7 +15,8 @@ class DatabaseInitializer:
         self.db_factory = db_factory
 
     async def initialize(self):
-        async with await self.db_factory.create_connection() as conn:
+        conn = await self.db_factory.create_connection()
+        try:
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS Tasks (
                     Id TEXT PRIMARY KEY,
@@ -28,3 +29,5 @@ class DatabaseInitializer:
                 )
             """)
             await conn.commit()
+        finally:
+            await conn.close()

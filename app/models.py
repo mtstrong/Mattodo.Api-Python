@@ -1,9 +1,11 @@
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 from datetime import datetime
 from typing import Optional
 
 
 class TodoTask(BaseModel):
+    model_config = ConfigDict()
+    
     id: str = ""
     title: str = Field(..., min_length=1)
     details: str = Field(..., min_length=1)
@@ -12,13 +14,9 @@ class TodoTask(BaseModel):
     completed: datetime
     last_modified: datetime = Field(default_factory=datetime.utcnow)
 
-    @validator('completed')
-    def completed_after_started(cls, v, values):
-        if 'started' in values and v < values['started']:
+    @field_validator('completed')
+    @classmethod
+    def completed_after_started(cls, v, info):
+        if 'started' in info.data and v < info.data['started']:
             raise ValueError('Completed date must be after started date')
         return v
-
-    class Config:
-        json_encoders = {
-            datetime: lambda v: v.isoformat()
-        }

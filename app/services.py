@@ -1,6 +1,7 @@
 from typing import List, Optional
 from datetime import datetime
 import uuid
+import aiosqlite
 from app.models import TodoTask
 from app.database import DatabaseFactory
 
@@ -18,7 +19,8 @@ class TodoTaskService:
         if existing_task:
             return False
 
-        async with await self.db_factory.create_connection() as conn:
+        conn = await self.db_factory.create_connection()
+        try:
             await conn.execute(
                 """INSERT INTO Tasks (Id, Title, Details, Author, Started, Completed, LastModified)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -28,9 +30,12 @@ class TodoTaskService:
             )
             await conn.commit()
             return True
+        finally:
+            await conn.close()
 
     async def get_todo_task_by_id(self, task_id: str) -> Optional[TodoTask]:
-        async with await self.db_factory.create_connection() as conn:
+        conn = await self.db_factory.create_connection()
+        try:
             conn.row_factory = aiosqlite.Row
             async with conn.execute(
                 "SELECT * FROM Tasks WHERE Id = ? LIMIT 1",
@@ -48,9 +53,12 @@ class TodoTaskService:
                         last_modified=datetime.fromisoformat(row['LastModified'])
                     )
                 return None
+        finally:
+            await conn.close()
 
     async def get_all_todo_tasks(self) -> List[TodoTask]:
-        async with await self.db_factory.create_connection() as conn:
+        conn = await self.db_factory.create_connection()
+        try:
             conn.row_factory = aiosqlite.Row
             async with conn.execute("SELECT * FROM Tasks") as cursor:
                 rows = await cursor.fetchall()
@@ -66,6 +74,8 @@ class TodoTaskService:
                     )
                     for row in rows
                 ]
+        finally:
+            await conn.close()
 
     async def update_todo_task(self, task: TodoTask) -> bool:
         existing_task = await self.get_todo_task_by_id(task.id)
@@ -74,7 +84,8 @@ class TodoTaskService:
 
         task.last_modified = datetime.utcnow()
 
-        async with await self.db_factory.create_connection() as conn:
+        conn = await self.db_factory.create_connection()
+        try:
             await conn.execute(
                 """UPDATE Tasks SET Title = ?, Details = ?, Author = ?,
                    Started = ?, Completed = ?, LastModified = ?
@@ -85,15 +96,17 @@ class TodoTaskService:
             )
             await conn.commit()
             return True
+        finally:
+            await conn.close()
 
     async def delete_todo_task(self, task_id: str) -> bool:
-        async with await self.db_factory.create_connection() as conn:
+        conn = await self.db_factory.create_connection()
+        try:
             cursor = await conn.execute(
                 "DELETE FROM Tasks WHERE Id = ?",
                 (task_id,)
             )
             await conn.commit()
             return cursor.rowcount > 0
-
-
-import aiosqlite
+        finally:
+            await conn.close()

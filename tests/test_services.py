@@ -6,34 +6,39 @@ from app.services import TodoTaskService
 from app.database import DatabaseFactory
 import os
 import tempfile
+import aiosqlite
 
 
 @pytest_asyncio.fixture
 async def db_factory():
     """Create a temporary database for testing"""
     fd, path = tempfile.mkstemp(suffix='.db')
+    
+    # Create connection and initialize database
+    conn = await aiosqlite.connect(path)
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS Tasks (
+            Id TEXT PRIMARY KEY,
+            Title TEXT NOT NULL,
+            Details TEXT NOT NULL,
+            Author TEXT NOT NULL,
+            Started TEXT NOT NULL,
+            Completed TEXT NOT NULL,
+            LastModified TEXT NOT NULL
+        )
+    """)
+    await conn.commit()
+    await conn.close()
+    
     factory = DatabaseFactory(path)
-    
-    # Initialize database
-    async with await factory.create_connection() as conn:
-        await conn.execute("""
-            CREATE TABLE IF NOT EXISTS Tasks (
-                Id TEXT PRIMARY KEY,
-                Title TEXT NOT NULL,
-                Details TEXT NOT NULL,
-                Author TEXT NOT NULL,
-                Started TEXT NOT NULL,
-                Completed TEXT NOT NULL,
-                LastModified TEXT NOT NULL
-            )
-        """)
-        await conn.commit()
-    
     yield factory
     
     # Cleanup
     os.close(fd)
-    os.unlink(path)
+    try:
+        os.unlink(path)
+    except:
+        pass
 
 
 @pytest_asyncio.fixture
