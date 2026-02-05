@@ -1,0 +1,11 @@
+version: '3.8'
+
+services:
+  mattodo-python:
+    build: .
+    ports:
+      - "7260:7260"
+    volumes:
+      - ./tasks.db:/app/tasks.db
+    environment:
+      - PYTHONUNBUFFERED=1
